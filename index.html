@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#172e38">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self'; img-src 'self' data:; worker-src 'self'; connect-src 'self' https://api.github.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="desk-session" content="pages">
+  <title>Курсовые</title>
+  <link rel="icon" href="./icon.ico" sizes="16x16 24x24 32x32 48x48 64x64" type="image/x-icon">
+  <link rel="apple-touch-icon" href="./touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./pages.css">
+  <script src="./deck.js" defer></script>
+  <script src="./finance.js" defer></script>
+  <script src="./desk.js" defer></script>
+</head>
+<body>
+<section class="login-page" id="connect-gate" aria-labelledby="connect-title">
+  <div class="login-panel">
+    <img src="./icon.svg" alt="" width="54" height="54">
+    <h1 id="connect-title">Курсовые</h1>
+    <p class="muted">Подключи свой приватный реестр. Ключ расшифровки и токен вводятся на этом устройстве.</p>
+    <form>
+      <label class="field"><span>Репозиторий GitHub</span>
+        <input name="repository" placeholder="владелец/репозиторий" required autocapitalize="none" spellcheck="false" autocomplete="off"></label>
+      <label class="field"><span>Токен GitHub</span>
+        <input name="token" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <label class="field"><span>Файл ключа <code>github-sync.key</code></span><input name="key" type="file" required></label>
+      <label class="remember-device"><input type="checkbox" name="remember" checked> Запомнить вход на этом устройстве</label>
+      <p id="connect-progress" role="status"></p>
+      <p class="login-error" id="connect-error" role="alert"></p>
+      <button class="button primary" type="submit">Подключить реестр</button>
+    </form>
+    <details class="connect-help"><summary>Где взять токен и ключ</summary>
+      <p>На GitHub создай fine-grained token для репозитория данных с доступом <strong>Contents: Read and write</strong>. Файл ключа возьми с компьютера, где создавался зашифрованный реестр.</p>
+      <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Открыть настройки GitHub</a></p>
+    </details>
+  </div>
+</section>
+
+  <div class="shell" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="#orders">
+        <img src="./icon.svg" alt="" width="34" height="34">
+        <span>Курсовые<small>Рабочий реестр</small></span>
+      </a>
+      <nav aria-label="Разделы">
+        <a href="#orders" data-page="orders"><span data-icon="orders"></span>Работы</a>
+        <a href="#documents" data-page="documents"><span data-icon="documents"></span>Документы</a>
+        <a href="#stats" data-page="stats"><span data-icon="stats"></span>Статистика</a>
+      </nav>
+      <div class="rail-bottom">
+        <a href="#profiles" data-page="profiles" aria-label="Профили дисциплин"><span data-icon="profiles"></span><span class="rail-label">Профили дисциплин</span></a>
+        <button type="button" id="claude-help" aria-label="Доступ для Claude"><span data-icon="claude"></span><span class="rail-label">Доступ для Claude</span></button>
+        <button type="button" id="pages-refresh" aria-label="Обновить реестр" hidden><span data-icon="refresh"></span><span class="rail-label">Обновить реестр</span></button>
+        <form id="desk-logout" action="/logout" method="post" hidden>
+          <button type="submit" aria-label="Выйти"><span data-icon="logout"></span><span class="rail-label">Выйти</span></button>
+        </form>
+        <div class="local"><i></i> Локальное хранилище</div>
+      </div>
+    </aside>
+
+    <main>
+      <section id="page-orders" class="page" aria-labelledby="order-title">
+        <header class="page-head">
+          <div><h1 id="order-title">Работы</h1><p>Курсовые, сроки и всё, что осталось сделать.</p></div>
+          <button class="button primary" id="new-order"><span data-icon="plus"></span>Новая карточка</button>
+        </header>
+        <div class="intake">
+          <div class="intake-copy">
+            <h2>Новая работа из текста</h2>
+            <p class="desktop-hint">Вставь описание или нажми <kbd>Win</kbd> + <kbd>H</kbd> для диктовки.</p>
+            <p class="mobile-hint">Вставь описание или надиктуй его с клавиатуры iPhone.</p>
+            <button class="link-button" id="use-example">Вставить пример</button>
+          </div>
+          <form id="intake-form" class="intake-form">
+            <label class="sr-only" for="intake-text">Описание курсовой</label>
+            <textarea id="intake-text" rows="3" maxlength="30000" required placeholder="ПБТП, вариант 05, фамилия Иванов, группа ПБ-42, сдать до 2 декабря…"></textarea>
+            <div class="intake-action"><button class="button amber" type="submit"><span data-icon="parse"></span>Разобрать текст</button></div>
+          </form>
+        </div>
+        <div class="summary-strip" id="work-summary"></div>
+        <div class="section-heading"><h2>Реестр работ</h2><span class="muted" id="order-count"></span></div>
+        <div class="toolbar">
+          <label class="search"><span data-icon="search"></span><input id="order-search" placeholder="Фамилия, дисциплина, вариант…" aria-label="Поиск работ"></label>
+          <div class="tabs" id="order-tabs" aria-label="Фильтр работ">
+            <button data-view="all" aria-pressed="true">Все</button>
+            <button data-view="open" aria-pressed="false">Не завершены</button>
+            <button data-view="overdue" aria-pressed="false">Просрочены</button>
+            <button data-view="archive" aria-pressed="false">Архив</button>
+          </div>
+        </div>
+        <div class="table-box" id="order-list"></div>
+      </section>
+
+      <section id="page-documents" class="page" aria-labelledby="document-title" hidden>
+        <header class="page-head">
+          <div><h1 id="document-title">Документы</h1><p>Методички, готовые варианты, задания и чертежи.</p></div>
+          <div class="head-actions">
+            <button class="button" id="add-folder"><span data-icon="documents"></span>Загрузить папку</button>
+            <button class="button primary" id="add-files"><span data-icon="upload"></span>Загрузить файлы</button>
+          </div>
+        </header>
+        <input id="file-input" type="file" multiple hidden>
+        <input id="folder-input" type="file" webkitdirectory multiple hidden>
+        <div class="drop-zone" id="drop-zone">
+          <span class="drop-icon" data-icon="upload"></span>
+          <div><strong class="desktop-hint">Перетащи файлы сюда</strong><strong class="mobile-hint">Копии сохраняются в библиотеке</strong><p id="upload-status" role="status">Можно загрузить несколько файлов сразу.</p></div>
+        </div>
+        <div class="library-tabs" id="library-tabs" aria-label="Разделы библиотеки">
+          <button data-section="works" aria-pressed="true">По работам</button>
+          <button data-section="methods" aria-pressed="false">Методички</button>
+          <button data-section="reports" aria-pressed="false">Записки</button>
+          <button data-section="drawings" aria-pressed="false">Чертежи</button>
+          <button data-section="all" aria-pressed="false">Все файлы</button>
+        </div>
+        <div class="library-selected" id="library-selected" hidden></div>
+        <div class="toolbar document-toolbar">
+          <label class="search"><span data-icon="search"></span><input id="document-search" placeholder="Название, вариант или текст документа…" aria-label="Поиск документов"></label>
+          <select id="document-kind" aria-label="Тип документа"><option value="">Все типы</option></select>
+          <select id="document-discipline" aria-label="Дисциплина"><option value="">Все дисциплины</option></select>
+          <input class="variant-filter" id="document-variant" maxlength="12" placeholder="Вариант" aria-label="Точный номер варианта">
+        </div>
+        <div class="section-heading compact">
+          <div><h2 id="library-heading">Работы с материалами</h2><span class="muted" id="document-count"></span></div>
+          <label class="history-toggle" id="history-toggle" hidden><input type="checkbox" id="document-history">Показать прежние версии</label>
+        </div>
+        <div class="table-box" id="document-list"></div>
+      </section>
+
+      <section id="page-stats" class="page" aria-labelledby="stats-title" hidden>
+        <header class="page-head">
+          <div><h1 id="stats-title">Статистика</h1><p>Поступления, даты оплаты и выручка по работам.</p></div>
+          <button class="button primary" id="new-receipt"><span data-icon="plus"></span>Добавить поступление</button>
+        </header>
+        <div id="finance-totals" class="stats-tiles"></div>
+        <div class="finance-controls">
+          <div class="library-tabs" id="finance-tabs" aria-label="Виды статистики">
+            <button data-report="works" aria-pressed="true">По работам</button>
+            <button data-report="receipts" aria-pressed="false">Поступления</button>
+            <button data-report="comparison" aria-pressed="false">Сравнение</button>
+          </div>
+          <div class="finance-context" id="finance-context" hidden></div>
+          <div class="finance-filters">
+            <label class="field"><span>Месяц</span><select id="finance-period"></select></label>
+            <label class="field"><span>Дисциплина</span><select id="finance-discipline"></select></label>
+            <label class="field"><span>Сортировка</span><select id="finance-sort">
+              <option value="latest">Сначала новые</option><option value="earliest">Сначала ранние</option>
+              <option value="highest">Сумма по убыванию</option><option value="lowest">Сумма по возрастанию</option>
+            </select></label>
+            <label class="field"><span>Работа</span><input id="finance-search" placeholder="Фамилия или вариант"></label>
+          </div>
+        </div>
+        <div id="stats-content"></div>
+        <div class="finance-actions">
+          <button class="button" id="export-receipts"><span data-icon="download"></span>Поступления CSV</button>
+          <button class="button" id="export-csv">Реестр CSV</button>
+        </div>
+        <details class="finance-overview">
+          <summary>Общая сводка по реестру</summary><div id="finance-overview"></div>
+        </details>
+      </section>
+
+      <section id="page-profiles" class="page" aria-labelledby="profiles-title" hidden>
+        <header class="page-head">
+          <div><h1 id="profiles-title">Профили дисциплин</h1><p>Методички и эталоны, которые подставляются при разборе текста.</p></div>
+          <button class="button primary" id="new-profile"><span data-icon="plus"></span>Новый профиль</button>
+        </header>
+        <div class="table-box" id="profile-list"></div>
+      </section>
+    </main>
+  </div>
+  <dialog id="editor" aria-labelledby="editor-title"></dialog>
+  <dialog id="picker" aria-labelledby="picker-title"></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+<p id="pages-progress" role="status" hidden></p><p id="pages-note" class="toast" role="status" hidden>Браузер не запомнил данные входа.</p>
+</body>
+</html>

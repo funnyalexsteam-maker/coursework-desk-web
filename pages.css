@@ -1,0 +1,17 @@
+#connect-gate .field { margin: 13px 0; }
+#connect-gate input[type=file] { width: 100%; padding: 9px 0; border: 0; }
+.remember-device { display: flex; min-height: 44px; gap: 8px; align-items: center; font-size: 14px; }
+.remember-device input { width: 18px; height: 18px; accent-color: var(--teal); }
+.connect-help { margin-top: 17px; font-size: 14px; }
+.connect-help p { margin: 10px 0; }
+.connect-help summary { cursor: pointer; }
+.connect-help a { color: #1e595a; font-weight: 650; }
+#connect-progress:not(:empty) { margin: 7px 0; color: var(--muted); }
+#pages-progress { position: fixed; z-index: 6; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 8px 13px;
+  border-radius: 8px; background: var(--rail); color: white; max-width: 90%; text-align: center; pointer-events: none; }
+#pages-note { color: var(--muted); font-size: 14px; }
+@media (max-width: 600px) {
+  #pages-progress { bottom: calc(70px + env(safe-area-inset-bottom)); width: max-content; }
+  #connect-gate { padding-top: max(16px, env(safe-area-inset-top)); }
+  #connect-gate .login-panel { padding: 18px; }
+}
