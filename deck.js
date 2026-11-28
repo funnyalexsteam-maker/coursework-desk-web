@@ -7,6 +7,7 @@
   const progress = document.querySelector('#pages-progress');
   const refreshButton = document.querySelector('#pages-refresh');
   const pending = new Map();
+  const logoutMarker = 'coursework-desk-signed-out';
   let sequence = 0;
   let worker;
   let started;
@@ -55,11 +56,13 @@
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const db = open.result;
-        const tx = db.transaction('connection', mode === 'get' ? 'readonly' : 'readwrite');
-        const store = tx.objectStore('connection');
-        const request = mode === 'put' ? store.put(profile, 'current') : store[mode]('current');
-        tx.oncomplete = () => { db.close(); resolve(request.result); };
-        tx.onabort = () => { db.close(); reject(tx.error); };
+        try {
+          const tx = db.transaction('connection', mode === 'get' ? 'readonly' : 'readwrite');
+          const store = tx.objectStore('connection');
+          const request = mode === 'put' ? store.put(profile, 'current') : store[mode]('current');
+          tx.oncomplete = () => { db.close(); resolve(request.result); };
+          tx.onabort = () => { db.close(); reject(tx.error); };
+        } catch (error) { db.close(); reject(error); }
       };
     });
   }
@@ -74,6 +77,7 @@
         if (remember) await deviceProfile('put', profile);
         else await deviceProfile('delete');
       } catch { document.querySelector('#pages-note').hidden = false; }
+      try { sessionStorage.removeItem(logoutMarker); } catch {}
       version = result.version;
       refreshTime = Date.now();
       connected = true;
@@ -131,10 +135,20 @@
   document.querySelector('#desk-logout').onsubmit = async event => {
     event.preventDefault();
     if (pending.size) { toast('Дождись завершения текущей операции.'); return; }
-    try { await deviceProfile('delete'); }
-    catch { toast('Браузер не смог удалить сохранённый вход.'); }
-    worker?.terminate();
-    location.reload();
+    try {
+      await deviceProfile('delete');
+      worker?.terminate();
+      location.reload();
+    } catch {
+      try { sessionStorage.setItem(logoutMarker, '1'); } catch {}
+      worker?.terminate();
+      connected = false;
+      document.querySelector('.shell').hidden = true;
+      gate.hidden = false;
+      gate.querySelector('#connect-progress').textContent = '';
+      form.querySelector('button').disabled = true;
+      errorBox.textContent = 'Браузер не удалил сохранённый вход. Очисти данные этого сайта в настройках браузера.';
+    }
   };
 
   window.pagesDesk = {
@@ -163,5 +177,8 @@
     },
   };
 
-  deviceProfile('get').then(profile => { if (profile) return connect(profile, true); }).catch(() => {});
+  try {
+    if (!sessionStorage.getItem(logoutMarker))
+      deviceProfile('get').then(profile => { if (profile) return connect(profile, true); }).catch(() => {});
+  } catch {}
 })();

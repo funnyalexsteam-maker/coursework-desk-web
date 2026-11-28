@@ -143,9 +143,14 @@ export class GitHubRegistry {
     } catch (error) {
       const latest = await this.head().catch(() => null);
       if (latest !== commit.sha) {
-        if (latest && latest !== version.head) throw new ConflictError();
-        if (error.status) throw error;
-        throw new Error('Сеть не подтвердила запись. Обнови реестр и проверь данные перед повтором.');
+        if (error.status >= 400 && error.status < 500) {
+          if ([409, 422].includes(error.status) && latest && latest !== version.head) throw new ConflictError();
+          throw error;
+        }
+        const comparison = latest && latest !== version.head
+          ? await this.request(`/compare/${commit.sha}...${latest}`).catch(() => null) : null;
+        if (comparison?.status !== 'ahead')
+          throw new Error('Не удалось подтвердить запись. Обнови реестр и проверь данные перед повтором.');
       }
     }
     const files = new Map(version.files);
